@@ -41,7 +41,8 @@ internal sealed class ShopEntryAccess
         TemplateMatcher? portalMatcher = null,
         ConfigPoint? portalTopLeft = null,
         ConfigSize? portalSize = null,
-        double portalThreshold = 0.65)
+        double portalThreshold = 0.65,
+        double? portalMaxCenterX = null)
     {
         for (int attempt = 1; attempt <= 2; attempt++)
         {
@@ -79,6 +80,12 @@ internal sealed class ShopEntryAccess
                 if (!portal.IsMatch)
                 {
                     _log($"{taskName}：商店枢纽目标入口未命中（最高 {portal.Score:F4}），不点击。");
+                    continue;
+                }
+
+                if (portalMaxCenterX is { } maxX && portal.Center.X > maxX)
+                {
+                    _log($"{taskName}：商店枢纽命中偏右（x={portal.Center.X:F0} > {maxX:F0}），疑似错入口，不点击。");
                     continue;
                 }
 

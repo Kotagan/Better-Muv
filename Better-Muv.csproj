@@ -29,9 +29,9 @@
   </ItemGroup>
 
   <PropertyGroup>
-    <Version>2.0.0</Version>
-    <AssemblyVersion>2.0.0.0</AssemblyVersion>
-    <FileVersion>2.0.0.0</FileVersion>
+    <Version>2.0.1</Version>
+    <AssemblyVersion>2.0.1.0</AssemblyVersion>
+    <FileVersion>2.0.1.0</FileVersion>
     <Product>Better-Muv</Product>
     <Company>Kotagan</Company>
     <Authors>Kotagan</Authors>
@@ -42,6 +42,8 @@
   <ItemGroup>
     <Content Include="Assets\Branding\home-banner.png" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Assets\Branding\app-icon.png" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Assets\Roster\catalog.json" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Assets\Roster\mgg-capture.user.js" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Assets\Templates\quest.png" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Assets\Templates\quest-badge.png" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Assets\Templates\maze-search.png" CopyToOutputDirectory="PreserveNewest" />
@@ -74,6 +76,10 @@
     <Content Include="Assets\Templates\event-choice.png" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Assets\Templates\event-choice-mg-arm.png" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Assets\Templates\event-choice-select.png" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Assets\Templates\event-title.png" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Assets\Templates\event-mission.png" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Assets\Templates\quest-event.png" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Assets\Templates\quest-event-tab.png" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Assets\Templates\event-rest.png" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Assets\Templates\maze-craft-title.png" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Assets\Templates\maze-craft-end.png" CopyToOutputDirectory="PreserveNewest" />
@@ -183,6 +189,10 @@
     <Content Include="Assets\Templates\simulation-tower-list-ranking.png" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Assets\Templates\simulation-prepare.png" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Assets\Templates\simulation-remaining-zero.png" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Assets\Templates\formation-title.png" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Assets\Templates\formation-confirm.png" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Assets\Templates\formation-clear-all.png" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Assets\Templates\formation-in-party.png" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Assets\Templates\mission-entry.png" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Assets\Templates\mission-title.png" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Assets\Templates\mission-tab-daily.png" CopyToOutputDirectory="PreserveNewest" />

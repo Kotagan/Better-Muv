@@ -4,7 +4,7 @@ namespace BetterMuv.Core;
 
 /// <summary>
 /// 每日免费礼包：主页 → 商店 → お得パック → デイリー無料パック → 購入 → OK → 回主页。
-/// 已领取（有标题但无購入弹窗）视为当天完成。
+/// 已领取：强识别标题且无購入弹窗才记当天完成；弱匹配/错页一律不买不记。
 /// </summary>
 public sealed class DailyFreeGiftAutomation
 {
@@ -16,10 +16,13 @@ public sealed class DailyFreeGiftAutomation
     private const int RecognizeTimeoutMs = 8000;
     private const int PurchaseTimeoutMs = 4000;
     private const double OtokuThreshold = 0.72;
-    /// <summary>标题模板偏旧时常见 0.60~0.68（日志实测 0.616）；略降以免卡边。</summary>
-    private const double TitleThreshold = 0.55;
+    /// <summary>标题须够稳，避免商店其它条目弱匹配后乱点。</summary>
+    private const double TitleThreshold = 0.72;
+    /// <summary>无購入时仅在此分数以上视为「今日已领」。</summary>
+    private const double AlreadyClaimedTitleThreshold = 0.78;
     private const double PurchaseThreshold = 0.70;
     private const double OkThreshold = 0.70;
+    private const double HubPortalThreshold = 0.72;
     /// <summary>礼包「毎日5時更新」。</summary>
     private const int ResetHour = 5;
 
@@ -32,9 +35,13 @@ public sealed class DailyFreeGiftAutomation
     private readonly TemplateMatcher _purchaseMatcher;
     private readonly TemplateMatcher _okMatcher;
     private readonly TemplateMatcher _okMatcherAlt;
-    /// <summary>LIMITED SHOP 枢纽中心卡（点进后左侧才有お得パック）。</summary>
-    private static readonly ConfigPoint HubLimitedTopLeft = new(700, 350);
-    private static readonly ConfigSize HubLimitedSize = new(600, 450);
+    /// <summary>
+    /// LIMITED SHOP 中心卡（1080p）。右缘停在交換所卡片左侧，避免点进兑换所。
+    /// </summary>
+    private static readonly ConfigPoint HubLimitedTopLeft = new(650, 320);
+    private static readonly ConfigSize HubLimitedSize = new(480, 400);
+    /// <summary>枢纽命中中心超过此 X 视为偏交換所，拒绝点击。</summary>
+    private const double HubPortalMaxCenterX = 1120;
 
     public DailyFreeGiftAutomation(AutomationConfig config, Action<string> log)
     {
@@ -90,7 +97,8 @@ public sealed class DailyFreeGiftAutomation
             _hubLimitedMatcher,
             HubLimitedTopLeft,
             HubLimitedSize,
-            portalThreshold: 0.60);
+            portalThreshold: HubPortalThreshold,
+            portalMaxCenterX: HubPortalMaxCenterX);
         if (!shopOpened)
             return TaskRunResult.Fail("未能进入商店");
 
@@ -180,8 +188,28 @@ public sealed class DailyFreeGiftAutomation
             matchThreshold: PurchaseThreshold);
         if (!purchase.IsMatch)
         {
-            _log($"每日免费礼包：无「購入」弹窗（最高 {purchase.Score:F4}），视为今日已领取。");
-            return true;
+            if (title.Score >= AlreadyClaimedTitleThreshold)
+            {
+                _log($"每日免费礼包：无「購入」弹窗（最高 {purchase.Score:F4}），标题足够稳（{title.Score:F4}），视为今日已领取。");
+                return true;
+            }
+
+            _log($"每日免费礼包：无「購入」弹窗（最高 {purchase.Score:F4}），标题仅 {title.Score:F4}，不记已领、不误购。");
+            return false;
+        }
+
+        // 購入出现时再确认仍在お得パック页，避免在交換所等其它弹窗上点确认。
+        TemplateProbeResult stillOtoku = await _screen.ProbeAsync(
+            window,
+            _otokuMatcher,
+            _config.DailyFreeGiftOtokuTopLeft,
+            _config.DailyFreeGiftOtokuSize,
+            cancellationToken,
+            OtokuThreshold);
+        if (!stillOtoku.IsMatch)
+        {
+            _log($"每日免费礼包：出现「購入」但不在お得パック页（最高 {stillOtoku.Score:F4}），放弃点击以免误兑。");
+            return false;
         }
 
         _log($"每日免费礼包：已识别「購入」（{purchase.Score:F4}），点击确认。");

@@ -1,0 +1,3 @@
+[submodule "vendor/Izanami-Lab"]
+	path = vendor/Izanami-Lab
+	url = https://github.com/senjyou/Izanami-Lab.git

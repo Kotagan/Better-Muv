@@ -605,6 +605,29 @@
                                 <CheckBox x:Name="DailyActivityPipelineToggle" Grid.Column="5" Style="{StaticResource ToggleSwitch}" Margin="10,0,0,0" ToolTip="纳入一条龙" Checked="PipelineTaskToggle_Changed" Unchecked="PipelineTaskToggle_Changed"/>
                             </Grid>
                         </Border>
+                        <Border x:Name="ActivityMissionsTaskCard" Style="{StaticResource Card}" Tag="activityMissions" Cursor="SizeAll" ToolTip="拖动调整顺序"
+                                PreviewMouseLeftButtonDown="TaskCard_PreviewMouseLeftButtonDown" MouseMove="TaskCard_MouseMove" PreviewMouseLeftButtonUp="TaskCard_PreviewMouseLeftButtonUp">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto" SharedSizeGroup="TaskRun"/>
+                                    <ColumnDefinition Width="Auto" SharedSizeGroup="TaskPause"/>
+                                    <ColumnDefinition Width="Auto" SharedSizeGroup="TaskStop"/>
+                                    <ColumnDefinition Width="Auto" SharedSizeGroup="TaskSettings"/>
+                                    <ColumnDefinition Width="Auto" SharedSizeGroup="TaskToggle"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Text="活动任务领取" FontSize="16"/>
+                                    <TextBlock x:Name="ActivityMissionsStatusText" Visibility="Collapsed"/>
+                                    <TextBlock x:Name="ActivityMissionsPipelineResultText" FontSize="13" FontWeight="SemiBold" Margin="0,3,0,0" Visibility="Collapsed"/>
+                                </StackPanel>
+                                <Button x:Name="RunActivityMissionsButton" Grid.Column="1" Style="{StaticResource IconButton}" MinWidth="36" Content="&#xE768;" ToolTip="运行" Click="RunActivityMissionsButton_Click"/>
+                                <Button x:Name="PauseActivityMissionsButton" Grid.Column="2" Style="{StaticResource IconButton}" Content="&#xE769;" ToolTip="暂停" Visibility="Collapsed" Click="PauseResumeButton_Click"/>
+                                <Button x:Name="StopActivityMissionsButton" Grid.Column="3" Style="{StaticResource IconButton}" Content="&#xE71A;" ToolTip="停止" Visibility="Collapsed" Click="StopButton_Click"/>
+                                <Button Grid.Column="4" Style="{StaticResource IconButton}" MinWidth="36" Visibility="Hidden" IsHitTestVisible="False" Focusable="False" Content="&#xE713;"/>
+                                <CheckBox x:Name="ActivityMissionsPipelineToggle" Grid.Column="5" Style="{StaticResource ToggleSwitch}" Margin="10,0,0,0" ToolTip="纳入一条龙" Checked="PipelineTaskToggle_Changed" Unchecked="PipelineTaskToggle_Changed"/>
+                            </Grid>
+                        </Border>
                         <Border x:Name="DailyMgArenaTaskCard" Style="{StaticResource Card}" Tag="dailyMgArena" Cursor="SizeAll" ToolTip="拖动调整顺序"
                                 PreviewMouseLeftButtonDown="TaskCard_PreviewMouseLeftButtonDown" MouseMove="TaskCard_MouseMove" PreviewMouseLeftButtonUp="TaskCard_PreviewMouseLeftButtonUp">
                             <Grid>
@@ -734,6 +757,7 @@
                     <StackPanel Orientation="Horizontal">
                         <Button x:Name="SettingsGeneralNavButton" Style="{StaticResource MazeSettingsNavButton}" Margin="0" Content="全局" Click="ShowSettingsGeneralButton_Click"/>
                         <Button x:Name="SettingsHotkeyNavButton" Style="{StaticResource MazeSettingsNavButton}" Margin="4,0,0,0" Content="快捷键" Click="ShowSettingsHotkeyButton_Click"/>
+                        <Button x:Name="SettingsRosterNavButton" Style="{StaticResource MazeSettingsNavButton}" Margin="4,0,0,0" Content="角色与回忆" Click="ShowSettingsRosterButton_Click"/>
                         <Button x:Name="SettingsRedeemNavButton" Style="{StaticResource MazeSettingsNavButton}" Margin="4,0,0,0" Content="兑换码" Click="ShowSettingsRedeemButton_Click"/>
                     </StackPanel>
                 </Border>
@@ -815,6 +839,171 @@
                             </Grid>
                         </StackPanel>
                     </Border>
+                    <ScrollViewer x:Name="SettingsRosterSection" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
+                        <StackPanel>
+                            <Border Style="{StaticResource Card}" Margin="0">
+                                <StackPanel>
+                                    <TextBlock Text="角色与回忆" FontSize="16" FontWeight="SemiBold"/>
+                                    <TextBlock Foreground="#AEB9C5" FontSize="12" Margin="0,4,0,0" TextWrapping="Wrap"
+                                               Text="推荐：浏览器装油猴 → 导入 mgg-capture.user.js → 打开网页版游戏，登录后自动下载 MGG_user_*.mggraw.json → 点「导入抓包快照」。也可在下方手工微调。"/>
+                                    <TextBlock x:Name="RosterStatusText" Foreground="#BFD3E5" FontSize="12" Margin="0,8,0,0" TextWrapping="Wrap"/>
+                                    <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                                        <Button x:Name="RosterImportSnapshotButton" Style="{StaticResource PrimaryButton}" Content="导入抓包快照"
+                                                Click="RosterImportSnapshotButton_Click"
+                                                ToolTip="选择油猴导出的 MGG_user_*.mggraw.json（或 .har / 已解码 snapshot）"/>
+                                        <Button Style="{StaticResource PrimaryButton}" Content="打开油猴脚本" Margin="8,0,0,0"
+                                                Click="RosterOpenUserScriptButton_Click"
+                                                ToolTip="在资源管理器中定位 mgg-capture.user.js，供 Tampermonkey 导入"/>
+                                        <Button Style="{StaticResource PrimaryButton}" Content="打开下载目录" Margin="8,0,0,0"
+                                                Click="RosterOpenDownloadsButton_Click"/>
+                                    </StackPanel>
+                                    <TextBlock Text="新角色默认值（仅手工添加时用）" FontSize="14" Margin="0,14,0,6"/>
+                                    <UniformGrid Columns="5">
+                                        <StackPanel Margin="0,0,8,0">
+                                            <TextBlock Text="等级" Foreground="#AEB9C5" FontSize="12"/>
+                                            <TextBox x:Name="RosterDefaultLevelBox" Margin="0,4,0,0"/>
+                                        </StackPanel>
+                                        <StackPanel Margin="0,0,8,0">
+                                            <TextBlock Text="好感" Foreground="#AEB9C5" FontSize="12"/>
+                                            <TextBox x:Name="RosterDefaultAffectionBox" Margin="0,4,0,0"/>
+                                        </StackPanel>
+                                        <StackPanel Margin="0,0,8,0">
+                                            <TextBlock Text="技能等级" Foreground="#AEB9C5" FontSize="12"/>
+                                            <TextBox x:Name="RosterDefaultSkillBox" Margin="0,4,0,0"/>
+                                        </StackPanel>
+                                        <StackPanel Margin="0,0,8,0">
+                                            <TextBlock Text="模组档" Foreground="#AEB9C5" FontSize="12"/>
+                                            <TextBox x:Name="RosterDefaultModTierBox" Margin="0,4,0,0"/>
+                                        </StackPanel>
+                                        <StackPanel>
+                                            <TextBlock Text="模组等级" Foreground="#AEB9C5" FontSize="12"/>
+                                            <TextBox x:Name="RosterDefaultModLevelBox" Margin="0,4,0,0"/>
+                                        </StackPanel>
+                                    </UniformGrid>
+                                    <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
+                                        <Button Style="{StaticResource PrimaryButton}" Content="保存" Click="RosterSaveButton_Click"/>
+                                        <Button Style="{StaticResource PrimaryButton}" Content="同步到编成优先" Margin="8,0,0,0" Click="RosterSyncPreferredButton_Click"
+                                                ToolTip="将已拥有角色 ID 写入自动编成的 FormationPreferredCharacterIds"/>
+                                        <Button Style="{StaticResource PrimaryButton}" Content="打开数据目录" Margin="8,0,0,0" Click="RosterOpenFolderButton_Click"/>
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
+
+                            <Border Style="{StaticResource Card}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="280"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <TextBlock Text="已拥有角色" FontSize="14" FontWeight="SemiBold"/>
+                                        <TextBox x:Name="RosterCharacterFilterBox" Margin="0,8,0,0" ToolTip="筛选待添加角色（名称/ID）"
+                                                 TextChanged="RosterCharacterFilterBox_TextChanged"/>
+                                        <ComboBox x:Name="RosterAddCharacterCombo" Margin="0,8,0,0" IsEditable="True" IsTextSearchEnabled="True"
+                                                  MaxDropDownHeight="280"/>
+                                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                                            <Button Style="{StaticResource PrimaryButton}" Content="添加" Click="RosterAddCharacterButton_Click"/>
+                                            <Button Style="{StaticResource PrimaryButton}" Content="移除" Margin="8,0,0,0" Click="RosterRemoveCharacterButton_Click"/>
+                                        </StackPanel>
+                                        <ListBox x:Name="RosterOwnedCharacterList" Height="260" Margin="0,10,0,0"
+                                                 DisplayMemberPath="Label"
+                                                 SelectionChanged="RosterOwnedCharacterList_SelectionChanged"/>
+                                    </StackPanel>
+                                    <Border Grid.Column="1" Background="#202630" CornerRadius="10" Padding="12" Margin="12,0,0,0">
+                                        <StackPanel x:Name="RosterCharacterDetailPanel" IsEnabled="False">
+                                            <TextBlock x:Name="RosterCharacterDetailTitle" Text="选择角色以编辑" FontSize="14" FontWeight="SemiBold"/>
+                                            <UniformGrid Columns="3" Margin="0,12,0,0">
+                                                <StackPanel Margin="0,0,8,8">
+                                                    <TextBlock Text="人物等级" Foreground="#AEB9C5" FontSize="12"/>
+                                                    <TextBox x:Name="RosterCharLevelBox" Margin="0,4,0,0"/>
+                                                </StackPanel>
+                                                <StackPanel Margin="0,0,8,8">
+                                                    <TextBlock Text="突破/稀有度" Foreground="#AEB9C5" FontSize="12"/>
+                                                    <TextBox x:Name="RosterCharRarityBox" Margin="0,4,0,0"/>
+                                                </StackPanel>
+                                                <StackPanel Margin="0,0,0,8">
+                                                    <TextBlock Text="好感" Foreground="#AEB9C5" FontSize="12"/>
+                                                    <TextBox x:Name="RosterCharAffectionBox" Margin="0,4,0,0"/>
+                                                </StackPanel>
+                                                <StackPanel Margin="0,0,8,8">
+                                                    <TextBlock Text="统一技能等级" Foreground="#AEB9C5" FontSize="12"/>
+                                                    <TextBox x:Name="RosterCharSkillBox" Margin="0,4,0,0"
+                                                             ToolTip="应用到该角色全部技能；也可在下方按技能单独覆盖"/>
+                                                </StackPanel>
+                                            </UniformGrid>
+                                            <TextBlock Text="模组（档位 / 等级）" Foreground="#AEB9C5" FontSize="12" Margin="0,4,0,0"/>
+                                            <Grid Margin="0,6,0,0">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/>
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel>
+                                                    <TextBlock Text="HP" FontSize="12"/>
+                                                    <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                                                        <TextBox x:Name="RosterModHpTierBox" Width="48" Margin="0,0,6,0"/>
+                                                        <TextBox x:Name="RosterModHpLevelBox" Width="56"/>
+                                                    </StackPanel>
+                                                </StackPanel>
+                                                <StackPanel Grid.Column="1" Margin="8,0,0,0">
+                                                    <TextBlock Text="ATK" FontSize="12"/>
+                                                    <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                                                        <TextBox x:Name="RosterModAtkTierBox" Width="48" Margin="0,0,6,0"/>
+                                                        <TextBox x:Name="RosterModAtkLevelBox" Width="56"/>
+                                                    </StackPanel>
+                                                </StackPanel>
+                                                <StackPanel Grid.Column="2" Margin="8,0,0,0">
+                                                    <TextBlock Text="DEF" FontSize="12"/>
+                                                    <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                                                        <TextBox x:Name="RosterModDefTierBox" Width="48" Margin="0,0,6,0"/>
+                                                        <TextBox x:Name="RosterModDefLevelBox" Width="56"/>
+                                                    </StackPanel>
+                                                </StackPanel>
+                                            </Grid>
+                                            <TextBlock Text="按技能覆盖（可选，格式 skillId=等级，逗号分隔）" Foreground="#AEB9C5" FontSize="12" Margin="0,12,0,0"/>
+                                            <TextBox x:Name="RosterCharSkillMapBox" Margin="0,4,0,0" AcceptsReturn="False"
+                                                     ToolTip="例：120007=15,130006=12。留空则全部使用统一技能等级。"/>
+                                            <TextBlock x:Name="RosterCharSkillHintText" Foreground="#8A95A3" FontSize="11" Margin="0,6,0,0" TextWrapping="Wrap"/>
+                                            <Button Style="{StaticResource PrimaryButton}" Content="应用当前编辑" HorizontalAlignment="Left" Margin="0,12,0,0"
+                                                    Click="RosterApplyCharacterDetailButton_Click"/>
+                                        </StackPanel>
+                                    </Border>
+                                </Grid>
+                            </Border>
+
+                            <Border Style="{StaticResource Card}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="280"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <TextBlock Text="已拥有回忆" FontSize="14" FontWeight="SemiBold"/>
+                                        <TextBox x:Name="RosterMemoryFilterBox" Margin="0,8,0,0" ToolTip="筛选待添加回忆（名称/ID）"
+                                                 TextChanged="RosterMemoryFilterBox_TextChanged"/>
+                                        <ComboBox x:Name="RosterAddMemoryCombo" Margin="0,8,0,0" IsEditable="True" IsTextSearchEnabled="True"
+                                                  MaxDropDownHeight="280"/>
+                                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                                            <Button Style="{StaticResource PrimaryButton}" Content="添加" Click="RosterAddMemoryButton_Click"/>
+                                            <Button Style="{StaticResource PrimaryButton}" Content="移除" Margin="8,0,0,0" Click="RosterRemoveMemoryButton_Click"/>
+                                        </StackPanel>
+                                        <ListBox x:Name="RosterOwnedMemoryList" Height="200" Margin="0,10,0,0"
+                                                 DisplayMemberPath="Label"
+                                                 SelectionChanged="RosterOwnedMemoryList_SelectionChanged"/>
+                                    </StackPanel>
+                                    <Border Grid.Column="1" Background="#202630" CornerRadius="10" Padding="12" Margin="12,0,0,0">
+                                        <StackPanel x:Name="RosterMemoryDetailPanel" IsEnabled="False">
+                                            <TextBlock x:Name="RosterMemoryDetailTitle" Text="选择回忆以编辑" FontSize="14" FontWeight="SemiBold"/>
+                                            <StackPanel Margin="0,12,0,0" Orientation="Horizontal">
+                                                <TextBlock Text="强化等级" VerticalAlignment="Center" Foreground="#AEB9C5"/>
+                                                <TextBox x:Name="RosterMemoryLevelBox" Width="64" Margin="10,0,0,0"/>
+                                            </StackPanel>
+                                            <Button Style="{StaticResource PrimaryButton}" Content="应用当前编辑" HorizontalAlignment="Left" Margin="0,12,0,0"
+                                                    Click="RosterApplyMemoryDetailButton_Click"/>
+                                        </StackPanel>
+                                    </Border>
+                                </Grid>
+                            </Border>
+                        </StackPanel>
+                    </ScrollViewer>
                     <ScrollViewer x:Name="SettingsRedeemSection" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
                         <StackPanel>
                             <Border Style="{StaticResource Card}" Margin="0">

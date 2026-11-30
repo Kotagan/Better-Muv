@@ -30,6 +30,8 @@ public partial class MainWindow : Window
     private readonly object _logFileLock = new();
     private string _sessionLogPath = ConfigStore.EnsureLogFilePath();
     private CancellationTokenSource? _runCancellation;
+    /// <summary>执行任务前启动截图器/过标题的可取消令牌（Stop 可打断，避免开局假死）。</summary>
+    private CancellationTokenSource? _captureBootstrapCts;
     private bool _pauseRequested;
     private bool _isPaused;
     /// <summary>用户点停止/热键停止：打断整条一条龙，跳过冗长恢复。</summary>
@@ -40,7 +42,7 @@ public partial class MainWindow : Window
     private const string FluentPlay = "\uE768";
     private const string FluentPause = "\uE769";
     private const string FluentStop = "\uE71A";
-    private enum ActiveTask { None, Maze, MainQuest, HardMainQuest, DailyShop, DailyFreeGift, DailyExercises, DailySimulationTower, DailyActivity, DailyMgArena, DailyMissions, DailyCircle, DailyHarvest, DailyFreeBoost, Redeem, Pipeline }
+    private enum ActiveTask { None, Maze, MainQuest, HardMainQuest, DailyShop, DailyFreeGift, DailyExercises, DailySimulationTower, DailyActivity, ActivityMissions, DailyMgArena, DailyMissions, DailyCircle, DailyHarvest, DailyFreeBoost, Redeem, Pipeline }
     private ActiveTask _activeTask = ActiveTask.None;
     private readonly List<string> _pipelineQueue = [];
     private int _pipelineIndex;
@@ -57,6 +59,7 @@ public partial class MainWindow : Window
         InitializeShopPanel();
         InitializeMazeRunLimitCombo();
         InitializeRedemptionPanel();
+        InitializeRosterPanel();
         LoadSettings();
         LoadRunWindows();
         SetPage(Page.Home);
@@ -213,7 +216,7 @@ public partial class MainWindow : Window
 
     private enum Page { Home, Execute, Settings, MazeSettings }
     private enum MazeSettingsSection { Basic, Treasure, Shop, CircleShop }
-    private enum SettingsSection { General, Hotkey, Redeem }
+    private enum SettingsSection { General, Hotkey, Roster, Redeem }
 
     private void SetPage(Page page)
     {
@@ -253,10 +256,12 @@ public partial class MainWindow : Window
     {
         SettingsGeneralSection.Visibility = section == SettingsSection.General ? Visibility.Visible : Visibility.Collapsed;
         SettingsHotkeySection.Visibility = section == SettingsSection.Hotkey ? Visibility.Visible : Visibility.Collapsed;
+        SettingsRosterSection.Visibility = section == SettingsSection.Roster ? Visibility.Visible : Visibility.Collapsed;
         SettingsRedeemSection.Visibility = section == SettingsSection.Redeem ? Visibility.Visible : Visibility.Collapsed;
         var active = new SolidColorBrush(Color.FromRgb(59, 66, 78));
         SettingsGeneralNavButton.Background = section == SettingsSection.General ? active : Brushes.Transparent;
         SettingsHotkeyNavButton.Background = section == SettingsSection.Hotkey ? active : Brushes.Transparent;
+        SettingsRosterNavButton.Background = section == SettingsSection.Roster ? active : Brushes.Transparent;
         SettingsRedeemNavButton.Background = section == SettingsSection.Redeem ? active : Brushes.Transparent;
     }
 
@@ -273,7 +278,8 @@ public partial class MainWindow : Window
     }
 
     private bool IsAnyTaskBusy() =>
-        _runCancellation is not null || _isPaused;
+        _runCancellation is not null || _isPaused ||
+        (_captureBootstrapCts is { IsCancellationRequested: false });
 
     /// <summary>分身观看窗经 Named Pipe 遥控本实例启动/停止任务。</summary>
     internal string HandleChildSessionTaskCommand(string command)
@@ -735,6 +741,8 @@ public partial class MainWindow : Window
             DailySimulationTowerStatusText.Text = "正在启动截图器…";
         else if (statusTarget == "dailyActivity")
             DailyActivityStatusText.Text = "正在启动截图器…";
+        else if (statusTarget == "activityMissions")
+            ActivityMissionsStatusText.Text = "正在启动截图器…";
         else if (statusTarget == "dailyMgArena")
             DailyMgArenaStatusText.Text = "正在启动截图器…";
         else if (statusTarget == "dailyMissions")
@@ -747,10 +755,32 @@ public partial class MainWindow : Window
             DailyFreeBoostStatusText.Text = "正在启动截图器…";
         try
         {
-            await _captureSession.StartAsync(config, CancellationToken.None);
+            _captureBootstrapCts?.Cancel();
+            _captureBootstrapCts?.Dispose();
+            _captureBootstrapCts = new CancellationTokenSource();
+            UpdateRunUi();
+            AppendLog("正在启动截图器 / 等待游戏就绪（可点停止打断）…");
+            try
+            {
+                await _captureSession.StartAsync(config, _captureBootstrapCts.Token);
+            }
+            finally
+            {
+                _captureBootstrapCts?.Dispose();
+                _captureBootstrapCts = null;
+                UpdateRunUi();
+            }
+
             UpdateCaptureUi();
             AppendLog("执行任务前已自动启动截图器。");
             return true;
+        }
+        catch (OperationCanceledException)
+        {
+            AppendLog("截图器启动已取消。");
+            UpdateCaptureUi();
+            UpdateRunUi();
+            return false;
         }
         catch (Exception exception)
         {
@@ -771,6 +801,8 @@ public partial class MainWindow : Window
                 DailySimulationTowerStatusText.Text = message;
             else if (statusTarget == "dailyActivity")
                 DailyActivityStatusText.Text = message;
+            else if (statusTarget == "activityMissions")
+                ActivityMissionsStatusText.Text = message;
             else if (statusTarget == "dailyMgArena")
                 DailyMgArenaStatusText.Text = message;
             else if (statusTarget == "dailyMissions")
@@ -907,6 +939,22 @@ public partial class MainWindow : Window
         if (!await EnsureCaptureForRunAsync("dailyActivity"))
             return;
         await StartDailyActivityAsync();
+    }
+
+    private async void RunActivityMissionsButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_activeTask == ActiveTask.ActivityMissions && (_runCancellation is not null || _isPaused))
+        {
+            PauseResumeButton_Click(sender, e);
+            return;
+        }
+
+        if (_activeTask != ActiveTask.None)
+            return;
+
+        if (!await EnsureCaptureForRunAsync("activityMissions"))
+            return;
+        await StartActivityMissionsAsync();
     }
 
     private async void RunDailyMgArenaButton_Click(object sender, RoutedEventArgs e)
@@ -1355,6 +1403,40 @@ public partial class MainWindow : Window
         }
     }
 
+    private async Task StartActivityMissionsAsync()
+    {
+        if (_runCancellation is not null) return;
+        bool resume = _isPaused;
+        BeginRunLogSession(resume);
+        _resumeDiagnosticTask = resume;
+        BeginDiagnosticRun(resume);
+        _isPaused = false;
+        _pauseRequested = false;
+        _userStopRequested = false;
+        _activeTask = ActiveTask.ActivityMissions;
+        _runCancellation = new CancellationTokenSource();
+        UpdateRunUi();
+        try
+        {
+            WindowState = WindowState.Minimized;
+            await Task.Delay(250, _runCancellation.Token);
+            await RunActivityMissionsCoreAsync(_runCancellation.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            AppendLog(_pauseRequested ? "活动任务领取已暂停。" : "活动任务领取已停止。");
+        }
+        catch (Exception exception)
+        {
+            AppendLog("活动任务领取错误：" + exception.Message);
+            CaptureOnAutoStop("activityMissions");
+        }
+        finally
+        {
+            FinishRunSession();
+        }
+    }
+
     private async Task StartDailyMgArenaAsync()
     {
         if (_runCancellation is not null) return;
@@ -1560,6 +1642,8 @@ public partial class MainWindow : Window
                 else if (id == "dailySimulationTower" && config.DailySimulationTowerTaskEnabled)
                     _pipelineQueue.Add(id);
                 else if (id == "dailyActivity" && config.DailyActivityTaskEnabled)
+                    _pipelineQueue.Add(id);
+                else if (id == "activityMissions" && config.ActivityMissionsTaskEnabled)
                     _pipelineQueue.Add(id);
                 else if (id == "dailyMgArena" && config.DailyMgArenaTaskEnabled)
                     _pipelineQueue.Add(id);
@@ -1787,6 +1871,7 @@ public partial class MainWindow : Window
         yield return DailyExercisesPipelineResultText;
         yield return DailySimulationTowerPipelineResultText;
         yield return DailyActivityPipelineResultText;
+        yield return ActivityMissionsPipelineResultText;
         yield return DailyMgArenaPipelineResultText;
         yield return DailyMissionsPipelineResultText;
         yield return DailyCirclePipelineResultText;
@@ -1804,6 +1889,7 @@ public partial class MainWindow : Window
         "dailyExercises" => DailyExercisesPipelineResultText,
         "dailySimulationTower" => DailySimulationTowerPipelineResultText,
         "dailyActivity" => DailyActivityPipelineResultText,
+        "activityMissions" => ActivityMissionsPipelineResultText,
         "dailyMgArena" => DailyMgArenaPipelineResultText,
         "dailyMissions" => DailyMissionsPipelineResultText,
         "dailyCircle" => DailyCirclePipelineResultText,
@@ -1852,6 +1938,7 @@ public partial class MainWindow : Window
         config.DailyExercisesTaskEnabled = DailyExercisesPipelineToggle.IsChecked == true;
         config.DailySimulationTowerTaskEnabled = DailySimulationTowerPipelineToggle.IsChecked == true;
         config.DailyActivityTaskEnabled = DailyActivityPipelineToggle.IsChecked == true;
+        config.ActivityMissionsTaskEnabled = ActivityMissionsPipelineToggle.IsChecked == true;
         config.DailyMgArenaTaskEnabled = DailyMgArenaPipelineToggle.IsChecked == true;
         config.DailyMissionsTaskEnabled = DailyMissionsPipelineToggle.IsChecked == true;
         config.DailyCircleTaskEnabled = DailyCirclePipelineToggle.IsChecked == true;
@@ -1875,6 +1962,7 @@ public partial class MainWindow : Window
         "dailyExercises" => RunDailyExercisesCoreAsync(cancellationToken),
         "dailySimulationTower" => RunDailySimulationTowerCoreAsync(cancellationToken),
         "dailyActivity" => RunDailyActivityCoreAsync(cancellationToken),
+        "activityMissions" => RunActivityMissionsCoreAsync(cancellationToken),
         "dailyMgArena" => RunDailyMgArenaCoreAsync(cancellationToken),
         "dailyMissions" => RunDailyMissionsCoreAsync(cancellationToken),
         "dailyCircle" => RunDailyCircleCoreAsync(cancellationToken),
@@ -1925,6 +2013,12 @@ public partial class MainWindow : Window
     private Task<TaskRunResult> RunDailySimulationTowerCoreAsync(CancellationToken cancellationToken)
     {
         var automation = new DailySimulationTowerAutomation(PrepareDiagnosticTask("dailySimulationTower"), AppendLog);
+        return automation.RunOnceAsync(cancellationToken);
+    }
+
+    private Task<TaskRunResult> RunActivityMissionsCoreAsync(CancellationToken cancellationToken)
+    {
+        var automation = new ActivityMissionsAutomation(PrepareDiagnosticTask("activityMissions"), AppendLog);
         return automation.RunOnceAsync(cancellationToken);
     }
 
@@ -2051,6 +2145,7 @@ public partial class MainWindow : Window
         "dailyExercises" => "每日演习",
         "dailySimulationTower" => "每日模拟战斗爬塔",
         "dailyActivity" => "每日课外活动",
+        "activityMissions" => "活动任务领取",
         "dailyMgArena" => "公式MG竞技",
         "dailyMissions" => "每日任务",
         "dailyCircle" => "每日社团",
@@ -2080,6 +2175,8 @@ public partial class MainWindow : Window
                 _ = StartDailySimulationTowerAsync();
             else if (_activeTask == ActiveTask.DailyActivity)
                 _ = StartDailyActivityAsync();
+            else if (_activeTask == ActiveTask.ActivityMissions)
+                _ = StartActivityMissionsAsync();
             else if (_activeTask == ActiveTask.DailyMgArena)
                 _ = StartDailyMgArenaAsync();
             else if (_activeTask == ActiveTask.DailyMissions)
@@ -2106,6 +2203,7 @@ public partial class MainWindow : Window
             RunDailyExercisesButton.IsEnabled = false;
             RunDailySimulationTowerButton.IsEnabled = false;
             RunDailyActivityButton.IsEnabled = false;
+            RunActivityMissionsButton.IsEnabled = false;
             RunDailyMgArenaButton.IsEnabled = false;
             RunDailyMissionsButton.IsEnabled = false;
             RunDailyCircleButton.IsEnabled = false;
@@ -2118,7 +2216,8 @@ public partial class MainWindow : Window
 
     private void StopButton_Click(object sender, RoutedEventArgs e)
     {
-        bool wasRunning = _runCancellation is not null || _isPaused;
+        bool wasRunning = _runCancellation is not null || _isPaused ||
+            (_captureBootstrapCts is { IsCancellationRequested: false });
         _userStopRequested = true;
         _pauseRequested = false;
         _isPaused = false;
@@ -2131,6 +2230,7 @@ public partial class MainWindow : Window
         StopDailyExercisesButton.IsEnabled = false;
         StopDailySimulationTowerButton.IsEnabled = false;
         StopDailyActivityButton.IsEnabled = false;
+        StopActivityMissionsButton.IsEnabled = false;
         StopDailyMgArenaButton.IsEnabled = false;
         StopDailyMissionsButton.IsEnabled = false;
         StopDailyCircleButton.IsEnabled = false;
@@ -2147,14 +2247,16 @@ public partial class MainWindow : Window
                 : "正在停止当前任务…");
         }
 
+        _captureBootstrapCts?.Cancel();
         _runCancellation?.Cancel();
         UpdateRunUi();
     }
 
     private void UpdateRunUi()
     {
+        bool bootstrapping = _captureBootstrapCts is { IsCancellationRequested: false };
         bool running = _runCancellation is not null;
-        bool showControls = running || _isPaused;
+        bool showControls = running || _isPaused || bootstrapping;
         bool mazeUi = _activeTask == ActiveTask.Maze;
         bool mainQuestUi = _activeTask == ActiveTask.MainQuest;
         bool hardMainQuestUi = _activeTask == ActiveTask.HardMainQuest;
@@ -2163,6 +2265,7 @@ public partial class MainWindow : Window
         bool dailyExercisesUi = _activeTask == ActiveTask.DailyExercises;
         bool dailySimulationTowerUi = _activeTask == ActiveTask.DailySimulationTower;
         bool dailyActivityUi = _activeTask == ActiveTask.DailyActivity;
+        bool activityMissionsUi = _activeTask == ActiveTask.ActivityMissions;
         bool dailyMgArenaUi = _activeTask == ActiveTask.DailyMgArena;
         bool dailyMissionsUi = _activeTask == ActiveTask.DailyMissions;
         bool dailyCircleUi = _activeTask == ActiveTask.DailyCircle;
@@ -2180,6 +2283,7 @@ public partial class MainWindow : Window
         RunDailyExercisesButton.IsEnabled = idle || dailyExercisesUi;
         RunDailySimulationTowerButton.IsEnabled = idle || dailySimulationTowerUi;
         RunDailyActivityButton.IsEnabled = idle || dailyActivityUi;
+        RunActivityMissionsButton.IsEnabled = idle || activityMissionsUi;
         RunDailyMgArenaButton.IsEnabled = idle || dailyMgArenaUi;
         RunDailyMissionsButton.IsEnabled = idle || dailyMissionsUi;
         RunDailyCircleButton.IsEnabled = idle || dailyCircleUi;
@@ -2194,6 +2298,7 @@ public partial class MainWindow : Window
         DailyExercisesPipelineToggle.IsEnabled = idle;
         DailySimulationTowerPipelineToggle.IsEnabled = idle;
         DailyActivityPipelineToggle.IsEnabled = idle;
+        ActivityMissionsPipelineToggle.IsEnabled = idle;
         DailyMgArenaPipelineToggle.IsEnabled = idle;
         DailyMissionsPipelineToggle.IsEnabled = idle;
         DailyCirclePipelineToggle.IsEnabled = idle;
@@ -2208,6 +2313,7 @@ public partial class MainWindow : Window
         PauseDailyFreeGiftButton.Visibility = Visibility.Collapsed;
         PauseDailyExercisesButton.Visibility = Visibility.Collapsed;
         PauseDailyActivityButton.Visibility = Visibility.Collapsed;
+        PauseActivityMissionsButton.Visibility = Visibility.Collapsed;
         PauseDailyMgArenaButton.Visibility = Visibility.Collapsed;
         PauseDailyMissionsButton.Visibility = Visibility.Collapsed;
         PauseDailyCircleButton.Visibility = Visibility.Collapsed;
@@ -2223,6 +2329,7 @@ public partial class MainWindow : Window
         StopDailyExercisesButton.Visibility = showControls && dailyExercisesUi ? Visibility.Visible : Visibility.Collapsed;
         StopDailySimulationTowerButton.Visibility = showControls && dailySimulationTowerUi ? Visibility.Visible : Visibility.Collapsed;
         StopDailyActivityButton.Visibility = showControls && dailyActivityUi ? Visibility.Visible : Visibility.Collapsed;
+        StopActivityMissionsButton.Visibility = showControls && activityMissionsUi ? Visibility.Visible : Visibility.Collapsed;
         StopDailyMgArenaButton.Visibility = showControls && dailyMgArenaUi ? Visibility.Visible : Visibility.Collapsed;
         StopDailyMissionsButton.Visibility = showControls && dailyMissionsUi ? Visibility.Visible : Visibility.Collapsed;
         StopDailyCircleButton.Visibility = showControls && dailyCircleUi ? Visibility.Visible : Visibility.Collapsed;
@@ -2241,6 +2348,7 @@ public partial class MainWindow : Window
         RunDailyExercisesButton.Content = dailyExercisesUi && showControls ? runGlyph : FluentPlay;
         RunDailySimulationTowerButton.Content = dailySimulationTowerUi && showControls ? runGlyph : FluentPlay;
         RunDailyActivityButton.Content = dailyActivityUi && showControls ? runGlyph : FluentPlay;
+        RunActivityMissionsButton.Content = activityMissionsUi && showControls ? runGlyph : FluentPlay;
         RunDailyMgArenaButton.Content = dailyMgArenaUi && showControls ? runGlyph : FluentPlay;
         RunDailyMissionsButton.Content = dailyMissionsUi && showControls ? runGlyph : FluentPlay;
         RunDailyCircleButton.Content = dailyCircleUi && showControls ? runGlyph : FluentPlay;
@@ -2254,6 +2362,7 @@ public partial class MainWindow : Window
         RunDailyExercisesButton.ToolTip = dailyExercisesUi && running ? "暂停" : dailyExercisesUi && _isPaused ? "继续" : "运行";
         RunDailySimulationTowerButton.ToolTip = dailySimulationTowerUi && running ? "暂停" : dailySimulationTowerUi && _isPaused ? "继续" : "运行";
         RunDailyActivityButton.ToolTip = dailyActivityUi && running ? "暂停" : dailyActivityUi && _isPaused ? "继续" : "运行";
+        RunActivityMissionsButton.ToolTip = activityMissionsUi && running ? "暂停" : activityMissionsUi && _isPaused ? "继续" : "运行";
         RunDailyMgArenaButton.ToolTip = dailyMgArenaUi && running ? "暂停" : dailyMgArenaUi && _isPaused ? "继续" : "运行";
         RunDailyMissionsButton.ToolTip = dailyMissionsUi && running ? "暂停" : dailyMissionsUi && _isPaused ? "继续" : "运行";
         RunDailyCircleButton.ToolTip = dailyCircleUi && running ? "暂停" : dailyCircleUi && _isPaused ? "继续" : "运行";
@@ -2271,6 +2380,7 @@ public partial class MainWindow : Window
         StopDailyExercisesButton.Content = FluentStop;
         StopDailySimulationTowerButton.Content = FluentStop;
         StopDailyActivityButton.Content = FluentStop;
+        StopActivityMissionsButton.Content = FluentStop;
         StopDailyMgArenaButton.Content = FluentStop;
         StopDailyMissionsButton.Content = FluentStop;
         StopDailyCircleButton.Content = FluentStop;
@@ -2285,6 +2395,7 @@ public partial class MainWindow : Window
         StopDailyExercisesButton.ToolTip = "停止";
         StopDailySimulationTowerButton.ToolTip = "停止";
         StopDailyActivityButton.ToolTip = "停止";
+        StopActivityMissionsButton.ToolTip = "停止";
         StopDailyMgArenaButton.ToolTip = "停止";
         StopDailyMissionsButton.ToolTip = "停止";
         StopDailyCircleButton.ToolTip = "停止";
@@ -2299,6 +2410,7 @@ public partial class MainWindow : Window
         StopDailyExercisesButton.IsEnabled = true;
         StopDailySimulationTowerButton.IsEnabled = true;
         StopDailyActivityButton.IsEnabled = true;
+        StopActivityMissionsButton.IsEnabled = true;
         StopDailyMgArenaButton.IsEnabled = true;
         StopDailyMissionsButton.IsEnabled = true;
         StopDailyCircleButton.IsEnabled = true;
@@ -2327,6 +2439,11 @@ public partial class MainWindow : Window
         DailySimulationTowerStatusText.Text = dailySimulationTowerUi && running ? "每日模拟战斗爬塔运行中。"
             : dailySimulationTowerUi && _isPaused ? "每日模拟战斗爬塔已暂停。"
             : "";
+        ActivityMissionsStatusText.Text = activityMissionsUi && running ? "活动任务领取运行中。"
+            : activityMissionsUi && _isPaused ? "活动任务领取已暂停。"
+            : "";
+        ActivityMissionsStatusText.Visibility = string.IsNullOrEmpty(ActivityMissionsStatusText.Text)
+            ? Visibility.Collapsed : Visibility.Visible;
         DailyActivityStatusText.Text = dailyActivityUi && running ? "每日课外活动运行中。"
             : dailyActivityUi && _isPaused ? "每日课外活动已暂停。"
             : "";
@@ -2491,6 +2608,7 @@ public partial class MainWindow : Window
         DailyExercisesPipelineToggle.IsChecked = config.DailyExercisesTaskEnabled;
         DailySimulationTowerPipelineToggle.IsChecked = config.DailySimulationTowerTaskEnabled;
         DailyActivityPipelineToggle.IsChecked = config.DailyActivityTaskEnabled;
+        ActivityMissionsPipelineToggle.IsChecked = config.ActivityMissionsTaskEnabled;
         DailyMgArenaPipelineToggle.IsChecked = config.DailyMgArenaTaskEnabled;
         DailyMissionsPipelineToggle.IsChecked = config.DailyMissionsTaskEnabled;
         DailyCirclePipelineToggle.IsChecked = config.DailyCircleTaskEnabled;
@@ -2684,6 +2802,7 @@ public partial class MainWindow : Window
             ["dailyExercises"] = DailyExercisesTaskCard,
             ["dailySimulationTower"] = DailySimulationTowerTaskCard,
             ["dailyActivity"] = DailyActivityTaskCard,
+            ["activityMissions"] = ActivityMissionsTaskCard,
             ["dailyMgArena"] = DailyMgArenaTaskCard,
             ["dailyMissions"] = DailyMissionsTaskCard,
             ["dailyCircle"] = DailyCircleTaskCard,

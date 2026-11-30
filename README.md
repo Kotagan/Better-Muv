@@ -21,6 +21,7 @@ English | **中文** | 繁體中文 | 日本語
 - **每日演习**：クエスト → 戦術演習（出撃準備 → 出撃 → SKIP/次へ，最多 5 次/日）
 - **每日模拟战斗爬塔**：シミュレーション戦闘
 - **每日课外活动**：一括受取 / 一括活動
+- **活动任务领取**：クエスト → 左侧 Event 横幅 → イベント「ミッション」→ 一括受取（中间立绘会换；不是課外活動）
 - **公式 MG 竞技**：每日对战
 - **每日任务**：主页 → ミッション → デイリー / ウィークリー 一括受取，不购买
 - **每日社团**：サークル → ミッション → デイリー / ウィークリー 只领已完成奖励（一括受取），不做任务、不购买
@@ -50,6 +51,7 @@ English | **中文** | 繁體中文 | 日本語
 1. 迷宫低等级/低难度场景仍可能需再适配（当前主要按高难度区域调参）
 2. 每日任务 / 社团领奖模板可按实机再补强
 3. 千机链进程名预设若上游开放，可申请加入默认下拉项
+4. **Izanami Lab 收编**（`vendor/Izanami-Lab`，MIT）：无头配队桥 + 游戏内「編成」换人（`FormationEditor`，config 开 `autoFormationEnabled`）；待补：优化器出阵容、爬塔敌方数据、回忆卡替换、头像实机校准
 
 ---
 
@@ -182,10 +184,10 @@ dotnet publish Better-Muv.csproj -c Release -r win-x64 --self-contained true -o 
 打包可安装程序（需先安装 [Inno Setup 6](https://jrsoftware.org/isinfo.php)）：
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File scripts\pack-installer.ps1 -Version 2.0.0
+powershell -ExecutionPolicy Bypass -File scripts\pack-installer.ps1 -Version 2.0.1
 ```
 
-生成物：`dist\Better-Muv-Setup-2.0.0.exe`（不传 `-Version` 时读 csproj 中的 `<Version>`）。
+生成物：`dist\Better-Muv-Setup-2.0.1.exe`（不传 `-Version` 时读 csproj 中的 `<Version>`）。
 
 ---
 
@@ -204,3 +206,5 @@ powershell -ExecutionPolicy Bypass -File scripts\pack-installer.ps1 -Version 2.0
 ## 致谢
 
 灵感与 README 结构参考了 [BetterGI · 更好的原神](https://github.com/babalae/better-genshin-impact) 等开源自动化项目。
+
+特别感谢 [Izanami Lab](https://github.com/senjyou/Izanami-Lab)（[@senjyou](https://github.com/senjyou)，MIT）：战斗模拟、编队优化、账号快照导入（`/api/data/user` 抓包与 importer）等能力均收编自该项目，详见 `vendor/Izanami-Lab` 与 `THIRD_PARTY_NOTICES.md`。

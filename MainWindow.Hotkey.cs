@@ -171,6 +171,7 @@ public partial class MainWindow
             DailyExercisesPipelineToggle.IsChecked == true ||
             DailySimulationTowerPipelineToggle.IsChecked == true ||
             DailyActivityPipelineToggle.IsChecked == true ||
+            ActivityMissionsPipelineToggle.IsChecked == true ||
             DailyMgArenaPipelineToggle.IsChecked == true ||
             DailyMissionsPipelineToggle.IsChecked == true ||
             DailyCirclePipelineToggle.IsChecked == true ||

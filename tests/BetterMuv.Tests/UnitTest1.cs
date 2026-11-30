@@ -157,12 +157,20 @@ public class AutomationConfigTests
         var config = new AutomationConfig();
 
         Assert.False(config.LaunchGameWithCapture);
+        Assert.True(config.DailyActivityTaskEnabled);
+        Assert.True(config.ActivityMissionsTaskEnabled);
+        Assert.Equal(new ConfigPoint(275, 815), new AutomationConfig().ActivityMissionsEntryClick);
+        Assert.Equal(new ConfigPoint(40, 680), new AutomationConfig().ActivityMissionsEntryTopLeft);
+        Assert.Equal(new ConfigSize(900, 260), new AutomationConfig().ActivityMissionsEntrySize);
+        Assert.Equal(new ConfigPoint(140, 10), new AutomationConfig().EventTitleTopLeft);
+        Assert.Equal(new ConfigSize(360, 120), new AutomationConfig().EventTitleSize);
+        Assert.Equal(new ConfigPoint(745, 870), new AutomationConfig().ActivityMissionsMissionClick);
         Assert.Equal("", config.PauseHotkey);
         Assert.Equal("F10", config.StopHotkey);
         Assert.Equal(90, config.GameLaunchTimeoutSeconds);
         Assert.Equal(AutomationConfig.DefaultPipelineTaskOrder, AutomationConfig.NormalizePipelineTaskOrder(null));
         Assert.Equal(
-            ["mainQuest", "maze", "dailyHarvest", "dailyExercises", "dailySimulationTower", "dailyShop", "dailyFreeGift", "dailyCircle", "dailyFreeBoost", "dailyActivity", "dailyMgArena", "dailyMissions", "hardMainQuest"],
+            ["mainQuest", "maze", "dailyHarvest", "dailyExercises", "dailySimulationTower", "dailyShop", "dailyFreeGift", "dailyCircle", "dailyActivity", "activityMissions", "dailyFreeBoost", "dailyMgArena", "dailyMissions", "hardMainQuest"],
             AutomationConfig.NormalizePipelineTaskOrder(["mainQuest", "maze", "unknown"]));
         Assert.True(AutomationConfig.IsLegacyDefaultPipelineTaskOrder(
         [
@@ -170,7 +178,22 @@ public class AutomationConfigTests
             "dailyExercises", "dailySimulationTower", "dailyActivity", "dailyMgArena", "dailyMissions",
             "dailyCircle", "dailyHarvest", "dailyFreeBoost"
         ]));
+        Assert.True(AutomationConfig.IsLegacyDefaultPipelineTaskOrder(
+        [
+            "dailyHarvest", "dailyExercises", "dailySimulationTower", "dailyShop", "dailyFreeGift",
+            "dailyCircle", "dailyFreeBoost", "dailyActivity", "dailyMgArena", "dailyMissions",
+            "maze", "mainQuest", "hardMainQuest"
+        ]));
         Assert.False(AutomationConfig.IsLegacyDefaultPipelineTaskOrder(AutomationConfig.DefaultPipelineTaskOrder));
+        var activityAfterMissions = new List<string>
+        {
+            "dailyHarvest", "dailyMissions", "dailyCircle", "dailyActivity", "dailyMgArena",
+            "dailyExercises", "dailySimulationTower", "dailyShop", "dailyFreeGift", "dailyFreeBoost",
+            "maze", "mainQuest", "hardMainQuest"
+        };
+        Assert.True(AutomationConfig.EnsureDailyActivityBeforeDailyMissions(activityAfterMissions));
+        Assert.True(activityAfterMissions.IndexOf("dailyActivity") < activityAfterMissions.IndexOf("dailyMissions"));
+        Assert.False(AutomationConfig.EnsureDailyActivityBeforeDailyMissions(activityAfterMissions));
         Assert.Equal(new ConfigPoint(1840, 1025), new AutomationConfig().DailyShopEntryClick);
         Assert.Equal(new ConfigPoint(1420, 800), new AutomationConfig().DailyShopExchangeHallClick);
         Assert.Equal(new ConfigPoint(300, 240), new AutomationConfig().DailyFreeGiftTitleTopLeft);

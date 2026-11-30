@@ -46,7 +46,7 @@ internal static class FlowCatalog
             ]),
             Flow("pipeline", "一条龙", "MainWindow.xaml.cs", null,
             [
-                "按 PipelineTaskOrder 串行 dailyHarvest / dailyExercises / dailySimulationTower / dailyShop / dailyFreeGift / dailyCircle / dailyFreeBoost / dailyActivity / dailyMgArena / dailyMissions / maze / mainQuest / hardMainQuest",
+                "按 PipelineTaskOrder 串行 dailyHarvest / dailyExercises / dailySimulationTower / dailyShop / dailyFreeGift / dailyCircle / dailyActivity / activityMissions / dailyFreeBoost / dailyMgArena / dailyMissions / maze / mainQuest / hardMainQuest",
                 "共享 DiagnosticTaskSession 诊断目录"
             ]),
             Flow("dailyActivity", "每日课外活动", "Core/DailyActivityAutomation.cs", null,
@@ -54,6 +54,12 @@ internal static class FlowCatalog
                 "QuestFromHomeEntry → 課外活動",
                 "一括受取 → 奖励 OK；一括活動 → 确认 OK；閉じる → 回主页",
                 "每天 5:00 刷新；无可操作也记日"
+            ]),
+            Flow("activityMissions", "活动任务领取", "Core/ActivityMissionsAutomation.cs", null,
+            [
+                "QuestFromHomeEntry → 左侧 Event 横幅（quest-event / EVENT 标签；中间立绘会换）",
+                "确认 event-title → 点 event-mission「ミッション」→ 一括受取 → OK → 回主页",
+                "不是右侧課外活動"
             ]),
             Flow("dailyMgArena", "公式MG竞技", "Core/DailyMgArenaAutomation.cs", null,
             [

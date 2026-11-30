@@ -55,12 +55,22 @@ public static class ConfigStore
         return config;
     }
 
-    /// <summary>仅当仍是旧版内置默认顺序时，迁到新默认；用户拖拽过的自定义顺序不改。</summary>
+    /// <summary>
+    /// 旧版内置默认 → 新默认；自定义顺序保留，但会把落在每日任务后的课外活动提前。
+    /// </summary>
     private static bool MigratePipelineTaskOrderDefaults(AutomationConfig config)
     {
-        if (!AutomationConfig.IsLegacyDefaultPipelineTaskOrder(config.PipelineTaskOrder))
+        if (AutomationConfig.IsLegacyDefaultPipelineTaskOrder(config.PipelineTaskOrder))
+        {
+            config.PipelineTaskOrder = [.. AutomationConfig.DefaultPipelineTaskOrder];
+            return true;
+        }
+
+        var order = AutomationConfig.NormalizePipelineTaskOrder(config.PipelineTaskOrder).ToList();
+        if (!AutomationConfig.EnsureDailyActivityBeforeDailyMissions(order))
             return false;
-        config.PipelineTaskOrder = [.. AutomationConfig.DefaultPipelineTaskOrder];
+
+        config.PipelineTaskOrder = order;
         return true;
     }
 

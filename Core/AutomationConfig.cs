@@ -239,7 +239,8 @@ public sealed class AutomationConfig
     public bool DailyCircleTaskEnabled { get; set; }
     public bool DailyHarvestTaskEnabled { get; set; }
     public bool DailyFreeBoostTaskEnabled { get; set; }
-    public bool DailyActivityTaskEnabled { get; set; }
+    public bool DailyActivityTaskEnabled { get; set; } = true;
+    public bool ActivityMissionsTaskEnabled { get; set; } = true;
     public bool DailyMgArenaTaskEnabled { get; set; }
     /// <summary>
     /// 一条龙默认任务顺序（收菜/日常靠前，长线迷宫与主线靠后；拖拽后写入 config 永久保存）。
@@ -247,7 +248,7 @@ public sealed class AutomationConfig
     public static readonly string[] DefaultPipelineTaskOrder =
     [
         "dailyHarvest", "dailyExercises", "dailySimulationTower", "dailyShop", "dailyFreeGift",
-        "dailyCircle", "dailyFreeBoost", "dailyActivity", "dailyMgArena", "dailyMissions",
+        "dailyCircle", "dailyActivity", "activityMissions", "dailyFreeBoost", "dailyMgArena", "dailyMissions",
         "maze", "mainQuest", "hardMainQuest"
     ];
 
@@ -354,6 +355,34 @@ public sealed class AutomationConfig
     public ConfigSize DailySimulationListSize { get; set; } = new(520, 220);
     public ConfigPoint DailySimulationRemainingTopLeft { get; set; } = new(1600, 900);
     public ConfigSize DailySimulationRemainingSize { get; set; } = new(320, 100);
+    /// <summary>出击准备页是否在出撃前按角色 ID 自动改编队。</summary>
+    public bool AutoFormationEnabled { get; set; }
+    /// <summary>
+    /// 编成优先角色 ID（Izanami 头像文件名，最多 6；空位可省略）。
+    /// 后续由 Izanami 优化器写入；现可手工配置做实机验证。
+    /// </summary>
+    public List<int> FormationPreferredCharacterIds { get; set; } = [];
+    /// <summary>クエスト準備页点进編成的站位（1080p，实机校准）。</summary>
+    public ConfigPoint FormationPrepareEntryClick { get; set; } = new(175, 660);
+    /// <summary>編成页标题「編成」搜索区。</summary>
+    public ConfigPoint FormationTitleTopLeft { get; set; } = new(20, 10);
+    public ConfigSize FormationTitleSize { get; set; } = new(160, 60);
+    /// <summary>編成页左侧 6 站位点击（前排左→右，后排左→右）。</summary>
+    public List<ConfigPoint> FormationSlotClicks { get; set; } =
+    [
+        new(110, 640), new(280, 640), new(450, 640),
+        new(110, 825), new(280, 825), new(450, 825)
+    ];
+    /// <summary>右侧名册搜索区（1080p）。</summary>
+    public ConfigPoint FormationRosterTopLeft { get; set; } = new(1040, 240);
+    public ConfigSize FormationRosterSize { get; set; } = new(840, 700);
+    public ConfigPoint FormationRosterScrollClick { get; set; } = new(1460, 560);
+    public ConfigPoint FormationClearAllTopLeft { get; set; } = new(1190, 975);
+    public ConfigSize FormationClearAllSize { get; set; } = new(300, 95);
+    public ConfigPoint FormationClearAllClick { get; set; } = new(1335, 1015);
+    public ConfigPoint FormationConfirmTopLeft { get; set; } = new(1500, 975);
+    public ConfigSize FormationConfirmSize { get; set; } = new(360, 95);
+    public ConfigPoint FormationConfirmClick { get; set; } = new(1675, 1015);
     /// <summary>主页右侧「ミッション」入口（1080p）。</summary>
     public ConfigPoint DailyMissionsEntryClick { get; set; } = new(1850, 382);
     public ConfigPoint DailyMissionsEntryTopLeft { get; set; } = new(1750, 300);
@@ -435,6 +464,23 @@ public sealed class AutomationConfig
     public ConfigPoint DailyActivityRewardOkClick { get; set; } = new(960, 960);
     /// <summary>上次完成课外活动的游戏日（yyyy-MM-dd，5:00 刷新）。</summary>
     public string? LastDailyActivityDay { get; set; }
+
+    /// <summary>
+    /// 活动任务领取：クエスト页左侧 Event 横幅点击中心（1080p）。
+    /// 中间立绘会换；认横幅/EVENT 标签。不是右侧「課外活動」。
+    /// </summary>
+    public ConfigPoint ActivityMissionsEntryClick { get; set; } = new(275, 815);
+    /// <summary>クエスト页左侧 Event 横幅搜索区（quest-event / quest-event-tab）。</summary>
+    public ConfigPoint ActivityMissionsEntryTopLeft { get; set; } = new(40, 680);
+    public ConfigSize ActivityMissionsEntrySize { get; set; } = new(900, 260);
+    /// <summary>イベント页标题「イベント」搜索区。</summary>
+    public ConfigPoint EventTitleTopLeft { get; set; } = new(140, 10);
+    public ConfigSize EventTitleSize { get; set; } = new(360, 120);
+    /// <summary>イベント页「ミッション」按钮搜索区（挂 event-mission.png）。</summary>
+    public ConfigPoint ActivityMissionsMissionEntryTopLeft { get; set; } = new(520, 740);
+    public ConfigSize ActivityMissionsMissionEntrySize { get; set; } = new(420, 240);
+    /// <summary>イベント页「ミッション」固定点击（模板未命中时）。</summary>
+    public ConfigPoint ActivityMissionsMissionClick { get; set; } = new(745, 870);
     /// <summary>上次完成公式 MG 竞技的游戏日（yyyy-MM-dd，5:00 刷新）。</summary>
     public string? LastDailyMgArenaDay { get; set; }
     /// <summary>每日免费加速上次用完日（每天 5:00 刷新）。</summary>
@@ -621,9 +667,11 @@ public sealed class AutomationConfig
             DailyFreeGiftPurchaseSize, DailyFreeGiftOkSize,
             DailyExercisesPrepareSize, DailyExercisesRemainingSize, DailySimulationPrepareSize,
             DailyActivityTitleSize, DailyActivityClaimSize, DailyActivityStartSize, DailyActivityCloseSize,
-            DailyActivityBatchOkSize, DailyActivityRewardOkSize,
+            DailyActivityBatchOkSize, DailyActivityRewardOkSize, ActivityMissionsEntrySize,
+            EventTitleSize, ActivityMissionsMissionEntrySize,
             QuestMgArenaSize, MgArenaChallengeSize, MgArenaPrepareSize, MgArenaSortieSize,
             DailySimulationTitleSize, DailySimulationListSize, DailySimulationRemainingSize,
+            FormationTitleSize, FormationRosterSize, FormationClearAllSize, FormationConfirmSize,
             MazeNormalModeSize,
             DailyMissionsEntrySize, DailyMissionsTitleSize, DailyMissionsClearedSize,
             DailyMissionsClaimSize, DailyMissionsOkSize, DailyMissionsTabSize,
@@ -643,6 +691,16 @@ public sealed class AutomationConfig
             throw new InvalidDataException("mainQuestRunLimit 必须大于等于 1。");
         PipelineTaskOrder = NormalizePipelineTaskOrder(PipelineTaskOrder).ToList();
         DailySimulationTowerClicks ??= new Dictionary<string, ConfigPoint>(StringComparer.OrdinalIgnoreCase);
+        FormationPreferredCharacterIds ??= [];
+        if (FormationSlotClicks is null || FormationSlotClicks.Count == 0)
+        {
+            FormationSlotClicks =
+            [
+                new(110, 640), new(280, 640), new(450, 640),
+                new(110, 825), new(280, 825), new(450, 825)
+            ];
+        }
+
         MigrateLegacyDailySimulationTowerClicks();
         MigrateLegacyMiningEntry();
         if (MazeRunLimit < 0)
@@ -740,22 +798,99 @@ public sealed class AutomationConfig
     /// <summary>旧版内置默认顺序（用于迁移到新默认，不覆盖用户自定义排序）。</summary>
     public static bool IsLegacyDefaultPipelineTaskOrder(IEnumerable<string>? order)
     {
-        string[] legacy =
+        // 含：1.4 迷宫靠前默认；补全任务后课外活动被追加到每日任务后的旧默认；
+        // 以及上一版「免费加速 → 课外活动」默认。
+        string[][] legacies =
         [
-            "maze", "mainQuest", "hardMainQuest", "dailyShop", "dailyFreeGift",
-            "dailyExercises", "dailySimulationTower", "dailyActivity", "dailyMgArena", "dailyMissions",
-            "dailyCircle", "dailyHarvest", "dailyFreeBoost"
+            [
+                "maze", "mainQuest", "hardMainQuest", "dailyShop", "dailyFreeGift",
+                "dailyExercises", "dailySimulationTower", "dailyActivity", "dailyMgArena", "dailyMissions",
+                "dailyCircle", "dailyHarvest", "dailyFreeBoost"
+            ],
+            [
+                "maze", "mainQuest", "hardMainQuest", "dailyShop", "dailyFreeGift",
+                "dailyExercises", "dailySimulationTower", "dailyMissions", "dailyCircle", "dailyHarvest",
+                "dailyFreeBoost", "dailyActivity", "dailyMgArena"
+            ],
+            [
+                "dailyHarvest", "dailyExercises", "dailySimulationTower", "dailyShop", "dailyFreeGift",
+                "dailyCircle", "dailyFreeBoost", "dailyActivity", "dailyMgArena", "dailyMissions",
+                "maze", "mainQuest", "hardMainQuest"
+            ],
+            [
+                "dailyHarvest", "dailyExercises", "dailySimulationTower", "dailyShop", "dailyFreeGift",
+                "dailyCircle", "dailyActivity", "dailyFreeBoost", "dailyMgArena", "dailyMissions",
+                "maze", "mainQuest", "hardMainQuest"
+            ]
         ];
-        string[] normalized = NormalizePipelineTaskOrder(order).ToArray();
-        if (normalized.Length != legacy.Length)
-            return false;
-        for (int i = 0; i < legacy.Length; i++)
+        // 只保留当前仍认识的 id，且不补全缺项——否则新增任务后旧默认永远对不上。
+        string[] filtered = FilterKnownPipelineTaskIds(order);
+        foreach (string[] legacy in legacies)
         {
-            if (!normalized[i].Equals(legacy[i], StringComparison.OrdinalIgnoreCase))
-                return false;
+            if (filtered.Length != legacy.Length)
+                continue;
+            bool match = true;
+            for (int i = 0; i < legacy.Length; i++)
+            {
+                if (!filtered[i].Equals(legacy[i], StringComparison.OrdinalIgnoreCase))
+                {
+                    match = false;
+                    break;
+                }
+            }
+
+            if (match)
+                return true;
         }
 
+        return false;
+    }
+
+    private static string[] FilterKnownPipelineTaskIds(IEnumerable<string>? order)
+    {
+        if (order is null)
+            return [];
+
+        string[] known = DefaultPipelineTaskOrder;
+        var result = new List<string>();
+        foreach (string raw in order)
+        {
+            string id = raw.Trim();
+            if (known.Contains(id, StringComparer.OrdinalIgnoreCase) &&
+                !result.Contains(id, StringComparer.OrdinalIgnoreCase))
+                result.Add(known.First(item => item.Equals(id, StringComparison.OrdinalIgnoreCase)));
+        }
+
+        return result.ToArray();
+    }
+
+    /// <summary>
+    /// 若课外活动排在每日任务之后，挪到每日任务正前方（旧配置 Normalize 补全时会被追加到末尾）。
+    /// </summary>
+    public static bool EnsureDailyActivityBeforeDailyMissions(IList<string> order)
+    {
+        int activity = IndexOfTask(order, "dailyActivity");
+        int missions = IndexOfTask(order, "dailyMissions");
+        if (activity < 0 || missions < 0 || activity < missions)
+            return false;
+
+        string id = order[activity];
+        order.RemoveAt(activity);
+        if (activity < missions)
+            missions--;
+        order.Insert(missions, id);
         return true;
+    }
+
+    private static int IndexOfTask(IList<string> order, string id)
+    {
+        for (int i = 0; i < order.Count; i++)
+        {
+            if (order[i].Equals(id, StringComparison.OrdinalIgnoreCase))
+                return i;
+        }
+
+        return -1;
     }
 
     public static bool IsSupportedFunctionKey(string? key) =>

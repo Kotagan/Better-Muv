@@ -364,6 +364,10 @@ public sealed class DailySimulationTowerAutomation
             else
                 await _screen.ClickProbeAsync(window, prepare, "模拟战斗 出撃準備", cancellationToken, 1200);
 
+            window = _screen.Refresh(window);
+            await TryAutoFormationAsync(window, name, cancellationToken);
+            window = _screen.Refresh(window);
+
             TemplateProbeResult sortie = await _screen.WaitForProbeAsync(window, _sortie,
                 _config.MainQuestSortieTopLeft, _config.MainQuestSortieSize,
                 cancellationToken, timeoutMs: SortieMissTimeoutMs, matchThreshold: 0.70);
@@ -431,6 +435,37 @@ public sealed class DailySimulationTowerAutomation
 
     public static bool IsStrongZeroMatch(double templateScore, int? ocrRemaining) =>
         ocrRemaining is null && templateScore >= RemainingZeroStrongThreshold;
+
+    /// <summary>出击准备页按配置角色 ID 改编队（需 AutoFormationEnabled + 头像素材）。</summary>
+    private async Task TryAutoFormationAsync(
+        GameWindow window, string towerName, CancellationToken cancellationToken)
+    {
+        if (!_config.AutoFormationEnabled)
+            return;
+
+        List<int> preferred = _config.FormationPreferredCharacterIds is { Count: > 0 }
+            ? _config.FormationPreferredCharacterIds
+            : Services.Roster.RosterStore.GetOwnedCharacterIds().ToList();
+        if (preferred.Count == 0)
+        {
+            _log($"每日模拟战斗：{towerName}已开自动编成，但未配置编成优先 ID，且图鉴无已拥有角色，跳过。");
+            return;
+        }
+
+        try
+        {
+            var editor = new FormationEditor(_config, _log);
+            IReadOnlyList<int?> ids = preferred.Select(id => (int?)id).ToList();
+            bool ok = await editor.ApplyOnPrepareScreenAsync(window, ids, cancellationToken);
+            _log(ok
+                ? $"每日模拟战斗：{towerName}自动编成完成。"
+                : $"每日模拟战斗：{towerName}自动编成未成功，继续用当前编队出击。");
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _log($"每日模拟战斗：{towerName}自动编成异常 — {ex.Message}，继续出击。");
+        }
+    }
 
     /// <summary>
     /// 点「出撃」直到离开准备页。日志常见命中 0.99 仍停在クエスト準備，需重试且勿立刻挪光标。

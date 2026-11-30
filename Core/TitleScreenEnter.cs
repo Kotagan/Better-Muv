@@ -17,7 +17,11 @@ public sealed class TitleScreenEnter
     private const int AfterClickSettleMs = 900;
     private const int BetweenClickPollMs = 700;
     private const int MaxClickAttempts = 12;
-    private const int LaunchOverallTimeoutMs = 120000;
+    /// <summary>已见标题特征时的最长连点窗口。</summary>
+    private const int LaunchOverallTimeoutMs = 90000;
+    /// <summary>未见标题时的盲点上限（避免开局长时间假死）。</summary>
+    private const int LaunchBlindTimeoutMs = 28000;
+    private const int LaunchBlindMaxClicks = 4;
     private const int PostTitleClickGapMs = 1800;
 
     /// <summary>1080p：标题页下半「TOUCH TO START」搜索区。</summary>
@@ -111,8 +115,10 @@ public sealed class TitleScreenEnter
         var overall = Stopwatch.StartNew();
         int clicks = 0;
         DateTime nextClickUtc = DateTime.MinValue;
+        int timeoutMs = seenTitle || !launchMode ? LaunchOverallTimeoutMs : LaunchBlindTimeoutMs;
+        int maxClicks = seenTitle || !launchMode ? MaxClickAttempts : LaunchBlindMaxClicks;
 
-        while (overall.ElapsedMilliseconds < LaunchOverallTimeoutMs && clicks < MaxClickAttempts)
+        while (overall.ElapsedMilliseconds < timeoutMs && clicks < maxClicks)
         {
             cancellationToken.ThrowIfCancellationRequested();
             window = _screen.Refresh(window);
@@ -141,11 +147,20 @@ public sealed class TitleScreenEnter
                 }
             }
 
-            TitleHit? now = await DetectTitleQuickAsync(window, cancellationToken)
-                ?? await TryOcrTitleAsync(window, cancellationToken);
+            // 盲点阶段只做模板快检；确认见过标题后再上 OCR，减轻开局卡顿。
+            TitleHit? now = await DetectTitleQuickAsync(window, cancellationToken);
+            if (now is null && (seenTitle || clicks % 3 == 2))
+                now = await TryOcrTitleAsync(window, cancellationToken);
             if (now is not null)
             {
-                seenTitle = true;
+                if (!seenTitle)
+                {
+                    seenTitle = true;
+                    timeoutMs = LaunchOverallTimeoutMs;
+                    maxClicks = MaxClickAttempts;
+                    _log($"启动进入：已确认标题特征「{now.Value.Label}」，延长连点窗口。");
+                }
+
                 hit = now;
             }
 
@@ -161,13 +176,13 @@ public sealed class TitleScreenEnter
             ConfigPoint clickPoint = PickClickPoint(clicks, hit);
             if (hit?.ScreenClick is Point screenClick && clicks <= 2)
             {
-                _log($"标题页：点击 screen({screenClick.X:F0},{screenClick.Y:F0})（{clicks}/{MaxClickAttempts}）。");
+                _log($"标题页：点击 screen({screenClick.X:F0},{screenClick.Y:F0})（{clicks}/{maxClicks}）。");
                 await _screen.ClickScreenAsync(window, screenClick, cancellationToken, parkCursor: false);
             }
             else
             {
                 window = await _screen.ClickAsync(
-                    window, clickPoint, $"启动进入 {clicks}/{MaxClickAttempts}", cancellationToken,
+                    window, clickPoint, $"启动进入 {clicks}/{maxClicks}", cancellationToken,
                     parkCursor: false);
             }
 
