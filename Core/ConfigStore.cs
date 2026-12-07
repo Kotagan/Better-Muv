@@ -50,9 +50,31 @@ public static class ConfigStore
         // 使用非短路 OR，确保一次启动会执行全部迁移，而非首个变更后跳过其余迁移。
         if (MigrateShopEntryDefaults(config) | MigrateTreasureRecognitionDefaults(config) | MigrateExecutionDefaults(config) |
             MigrateDiagnosticDirectory(config) | MigrateDailyActivityRoiDefaults(config) |
-            MigrateMgArenaClickDefaults(config) | MigratePipelineTaskOrderDefaults(config))
+            MigrateMgArenaClickDefaults(config) | MigratePipelineTaskOrderDefaults(config) |
+            MigrateActivityMissionsRoiDefaults(config))
             Save(config);
         return config;
+    }
+
+    /// <summary>活动任务：旧搜索区偏窄；补主页開催中横幅兜底点。</summary>
+    private static bool MigrateActivityMissionsRoiDefaults(AutomationConfig config)
+    {
+        bool changed = false;
+        if (config.ActivityMissionsEntryTopLeft is { X: 40, Y: 680 } &&
+            config.ActivityMissionsEntrySize is { Width: 900, Height: 260 })
+        {
+            config.ActivityMissionsEntryTopLeft = new ConfigPoint(40, 620);
+            config.ActivityMissionsEntrySize = new ConfigSize(980, 340);
+            changed = true;
+        }
+
+        if (config.ActivityMissionsHomeBannerClick is { X: 0, Y: 0 })
+        {
+            config.ActivityMissionsHomeBannerClick = new ConfigPoint(1520, 800);
+            changed = true;
+        }
+
+        return changed;
     }
 
     /// <summary>

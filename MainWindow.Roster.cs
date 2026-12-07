@@ -461,6 +461,76 @@ public partial class MainWindow
         }
     }
 
+    private CancellationTokenSource? _rosterScanCancellation;
+
+    private async void RosterScanButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_runCancellation is not null || _isPaused)
+        {
+            MessageBox.Show(this, "请先停止当前任务，再扫描录入。", "扫描录入",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        if (_rosterScanCancellation is not null)
+        {
+            _rosterScanCancellation.Cancel();
+            AppendLog("扫描录入：正在停止…");
+            return;
+        }
+
+        OpenLogDrawer();
+        if (!await EnsureCaptureForRunAsync("pipeline"))
+            return;
+
+        RosterImportSnapshotButton.IsEnabled = false;
+        RosterScanButton.Content = "停止扫描";
+        RosterStatusText.Text = "正在扫描录入（可再点「停止扫描」）…";
+        _rosterScanCancellation = new CancellationTokenSource();
+        CancellationToken token = _rosterScanCancellation.Token;
+        try
+        {
+            AppendLog("扫描录入：开始。");
+            var automation = new RosterScanAutomation(ConfigStore.Load(), AppendLog);
+            TaskRunResult result = await automation.RunOnceAsync(token);
+            RefreshRosterUi();
+            if (result.Ok)
+            {
+                AppendLog("扫描录入：成功 — " + (result.Detail ?? ""));
+                MessageBox.Show(this,
+                    "扫描完成。\n" + (result.Detail ?? "") +
+                    "\n\n等级等数值用了默认值，可在列表里微调；完整养成数据仍建议抓包导入。",
+                    "扫描录入", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            else
+            {
+                AppendLog("扫描录入：失败 — " + (result.Detail ?? result.ToString()));
+                MessageBox.Show(this,
+                    "扫描未完成：\n" + (result.Detail ?? "未知错误"),
+                    "扫描录入", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            AppendLog("扫描录入：已取消。");
+        }
+        catch (Exception ex)
+        {
+            AppendLog("扫描录入错误：" + ex.Message);
+            MessageBox.Show(this, "扫描失败：" + ex.Message, "扫描录入",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        finally
+        {
+            _rosterScanCancellation?.Dispose();
+            _rosterScanCancellation = null;
+            RosterScanButton.Content = "扫描录入";
+            RosterScanButton.IsEnabled = true;
+            RosterImportSnapshotButton.IsEnabled = true;
+            UpdateRosterStatusText();
+        }
+    }
+
     private async void RosterImportSnapshotButton_Click(object sender, RoutedEventArgs e)
     {
         var dlg = new OpenFileDialog

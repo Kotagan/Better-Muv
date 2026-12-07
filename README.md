@@ -184,10 +184,10 @@ dotnet publish Better-Muv.csproj -c Release -r win-x64 --self-contained true -o 
 打包可安装程序（需先安装 [Inno Setup 6](https://jrsoftware.org/isinfo.php)）：
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File scripts\pack-installer.ps1 -Version 2.0.1
+powershell -ExecutionPolicy Bypass -File scripts\pack-installer.ps1 -Version 2.0.2
 ```
 
-生成物：`dist\Better-Muv-Setup-2.0.1.exe`（不传 `-Version` 时读 csproj 中的 `<Version>`）。
+生成物：`dist\Better-Muv-Setup-2.0.2.exe`（不传 `-Version` 时读 csproj 中的 `<Version>`）。
 
 ---
 

@@ -845,10 +845,13 @@
                                 <StackPanel>
                                     <TextBlock Text="角色与回忆" FontSize="16" FontWeight="SemiBold"/>
                                     <TextBlock Foreground="#AEB9C5" FontSize="12" Margin="0,4,0,0" TextWrapping="Wrap"
-                                               Text="推荐：浏览器装油猴 → 导入 mgg-capture.user.js → 打开网页版游戏，登录后自动下载 MGG_user_*.mggraw.json → 点「导入抓包快照」。也可在下方手工微调。"/>
+                                               Text="推荐：点「扫描录入」自动识别已拥有角色/回忆（需游戏在前台；依赖 Izanami 头像与回忆卡图）。也可油猴抓包导入，或在下方手工微调。"/>
                                     <TextBlock x:Name="RosterStatusText" Foreground="#BFD3E5" FontSize="12" Margin="0,8,0,0" TextWrapping="Wrap"/>
                                     <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
-                                        <Button x:Name="RosterImportSnapshotButton" Style="{StaticResource PrimaryButton}" Content="导入抓包快照"
+                                        <Button x:Name="RosterScanButton" Style="{StaticResource PrimaryButton}" Content="扫描录入"
+                                                Click="RosterScanButton_Click"
+                                                ToolTip="主页→生徒→キャラクター強化 扫角色；再→アイテム→メモリー 扫回忆。只增改不删除。"/>
+                                        <Button x:Name="RosterImportSnapshotButton" Style="{StaticResource PrimaryButton}" Content="导入抓包快照" Margin="8,0,0,0"
                                                 Click="RosterImportSnapshotButton_Click"
                                                 ToolTip="选择油猴导出的 MGG_user_*.mggraw.json（或 .har / 已解码 snapshot）"/>
                                         <Button Style="{StaticResource PrimaryButton}" Content="打开油猴脚本" Margin="8,0,0,0"

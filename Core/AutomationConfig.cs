@@ -471,8 +471,10 @@ public sealed class AutomationConfig
     /// </summary>
     public ConfigPoint ActivityMissionsEntryClick { get; set; } = new(275, 815);
     /// <summary>クエスト页左侧 Event 横幅搜索区（quest-event / quest-event-tab）。</summary>
-    public ConfigPoint ActivityMissionsEntryTopLeft { get; set; } = new(40, 680);
-    public ConfigSize ActivityMissionsEntrySize { get; set; } = new(900, 260);
+    public ConfigPoint ActivityMissionsEntryTopLeft { get; set; } = new(40, 620);
+    public ConfigSize ActivityMissionsEntrySize { get; set; } = new(980, 340);
+    /// <summary>主页右下「開催中」活动横幅（クエスト路径失败时的兜底入口，1080p）。</summary>
+    public ConfigPoint ActivityMissionsHomeBannerClick { get; set; } = new(1520, 800);
     /// <summary>イベント页标题「イベント」搜索区。</summary>
     public ConfigPoint EventTitleTopLeft { get; set; } = new(140, 10);
     public ConfigSize EventTitleSize { get; set; } = new(360, 120);
@@ -481,6 +483,31 @@ public sealed class AutomationConfig
     public ConfigSize ActivityMissionsMissionEntrySize { get; set; } = new(420, 240);
     /// <summary>イベント页「ミッション」固定点击（模板未命中时）。</summary>
     public ConfigPoint ActivityMissionsMissionClick { get; set; } = new(745, 870);
+
+    // ---- 扫描录入（角色/回忆图鉴）1080p ----
+    /// <summary>底栏「生徒」搜索区（勿与左上角头像重叠）。</summary>
+    public ConfigPoint RosterStudentNavTopLeft { get; set; } = new(1180, 920);
+    public ConfigSize RosterStudentNavSize { get; set; } = new(320, 160);
+    /// <summary>生徒页「キャラクター強化」搜索区。</summary>
+    public ConfigPoint RosterEnhanceTopLeft { get; set; } = new(40, 100);
+    public ConfigSize RosterEnhanceSize { get; set; } = new(720, 860);
+    public ConfigPoint RosterEnhanceClick { get; set; } = new(280, 320);
+    /// <summary>キャラクター強化列表头像区。</summary>
+    public ConfigPoint RosterCharListTopLeft { get; set; } = new(380, 120);
+    public ConfigSize RosterCharListSize { get; set; } = new(1480, 860);
+    public ConfigPoint RosterCharListScrollClick { get; set; } = new(1200, 700);
+    /// <summary>底栏「アイテム」。</summary>
+    public ConfigPoint RosterItemNavTopLeft { get; set; } = new(1480, 920);
+    public ConfigSize RosterItemNavSize { get; set; } = new(280, 160);
+    public ConfigPoint RosterItemNavClick { get; set; } = new(1620, 1005);
+    /// <summary>物品页内「メモリー」页签 OCR/点击。</summary>
+    public ConfigPoint RosterMemoryTabTopLeft { get; set; } = new(40, 120);
+    public ConfigSize RosterMemoryTabSize { get; set; } = new(700, 900);
+    public ConfigPoint RosterMemoryTabClick { get; set; } = new(220, 420);
+    public ConfigPoint RosterMemoryListTopLeft { get; set; } = new(320, 140);
+    public ConfigSize RosterMemoryListSize { get; set; } = new(1520, 840);
+    public ConfigPoint RosterMemoryListScrollClick { get; set; } = new(1100, 700);
+
     /// <summary>上次完成公式 MG 竞技的游戏日（yyyy-MM-dd，5:00 刷新）。</summary>
     public string? LastDailyMgArenaDay { get; set; }
     /// <summary>每日免费加速上次用完日（每天 5:00 刷新）。</summary>
@@ -669,6 +696,8 @@ public sealed class AutomationConfig
             DailyActivityTitleSize, DailyActivityClaimSize, DailyActivityStartSize, DailyActivityCloseSize,
             DailyActivityBatchOkSize, DailyActivityRewardOkSize, ActivityMissionsEntrySize,
             EventTitleSize, ActivityMissionsMissionEntrySize,
+            RosterStudentNavSize, RosterEnhanceSize, RosterCharListSize,
+            RosterItemNavSize, RosterMemoryTabSize, RosterMemoryListSize,
             QuestMgArenaSize, MgArenaChallengeSize, MgArenaPrepareSize, MgArenaSortieSize,
             DailySimulationTitleSize, DailySimulationListSize, DailySimulationRemainingSize,
             FormationTitleSize, FormationRosterSize, FormationClearAllSize, FormationConfirmSize,

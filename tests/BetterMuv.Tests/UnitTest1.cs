@@ -160,8 +160,12 @@ public class AutomationConfigTests
         Assert.True(config.DailyActivityTaskEnabled);
         Assert.True(config.ActivityMissionsTaskEnabled);
         Assert.Equal(new ConfigPoint(275, 815), new AutomationConfig().ActivityMissionsEntryClick);
-        Assert.Equal(new ConfigPoint(40, 680), new AutomationConfig().ActivityMissionsEntryTopLeft);
-        Assert.Equal(new ConfigSize(900, 260), new AutomationConfig().ActivityMissionsEntrySize);
+        Assert.Equal(new ConfigPoint(40, 620), new AutomationConfig().ActivityMissionsEntryTopLeft);
+        Assert.Equal(new ConfigSize(980, 340), new AutomationConfig().ActivityMissionsEntrySize);
+        Assert.Equal(new ConfigPoint(1520, 800), new AutomationConfig().ActivityMissionsHomeBannerClick);
+        Assert.Equal(new ConfigPoint(1180, 920), new AutomationConfig().RosterStudentNavTopLeft);
+        Assert.Equal(new ConfigPoint(380, 120), new AutomationConfig().RosterCharListTopLeft);
+        Assert.Equal(new ConfigPoint(1620, 1005), new AutomationConfig().RosterItemNavClick);
         Assert.Equal(new ConfigPoint(140, 10), new AutomationConfig().EventTitleTopLeft);
         Assert.Equal(new ConfigSize(360, 120), new AutomationConfig().EventTitleSize);
         Assert.Equal(new ConfigPoint(745, 870), new AutomationConfig().ActivityMissionsMissionClick);

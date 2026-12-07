@@ -17,8 +17,10 @@ public sealed class ActivityMissionsAutomation
     private const int OkTimeoutMs = 4000;
     private const double ClaimThreshold = 0.55;
     private const double OkThreshold = 0.70;
-    private const double TitleThreshold = 0.70;
-    private const double EntryThreshold = 0.55;
+    private const double TitleThreshold = 0.60;
+    /// <summary>任务选择页横幅；EVENT 竖标比会换的立绘稳。</summary>
+    private const double EntryBannerThreshold = 0.58;
+    private const double EntryTabThreshold = 0.68;
     private const double MissionEntryThreshold = 0.60;
     private const int OpenAttempts = 2;
     private const int MaxClaimRounds = 3;
@@ -77,7 +79,7 @@ public sealed class ActivityMissionsAutomation
                 _log($"活动任务领取：进入イベント失败（{attempt}/{OpenAttempts}）— {ex.Message}");
                 await new HudHomeReturn(_config, _screen, _log).TryAsync(window, cancellationToken);
                 if (attempt >= OpenAttempts)
-                    return TaskRunResult.Fail(ex.Message);
+                    break;
                 continue;
             }
 
@@ -93,6 +95,22 @@ public sealed class ActivityMissionsAutomation
             _log($"活动任务领取：第 {attempt}/{OpenAttempts} 次未确认イベント标题，回主页重试。");
             await new HudHomeReturn(_config, _screen, _log).TryAsync(window, cancellationToken);
             window = _screen.Refresh(window);
+        }
+
+        if (!opened)
+        {
+            _log("活动任务领取：クエスト路径未打开，尝试主页「開催中」活动横幅。");
+            await new HudHomeReturn(_config, _screen, _log).TryAsync(window, cancellationToken);
+            window = _screen.Refresh(window);
+            window = await _screen.ClickAsync(
+                window,
+                _config.ActivityMissionsHomeBannerClick,
+                "主页活动横幅",
+                cancellationToken,
+                parkCursor: false);
+            await Task.Delay(AfterOpenDelayMs, cancellationToken);
+            window = _screen.Refresh(window);
+            opened = await IsEventPageAsync(window, cancellationToken);
         }
 
         if (!opened)
@@ -140,50 +158,86 @@ public sealed class ActivityMissionsAutomation
         return TaskRunResult.Success("无可领");
     }
 
-    /// <summary>进クエスト后点左侧 Event 横幅（不依赖会换的中间立绘）。</summary>
+    /// <summary>
+    /// 先进クエスト，再在任务选择页上认 Event 并按屏幕坐标点。
+    /// （旧逻辑在主页弱匹配后把屏幕坐标当 1080p 再缩放，4K 会点出界。）
+    /// </summary>
     private async Task<GameWindow> OpenEventAsync(GameWindow window, CancellationToken cancellationToken)
     {
-        ConfigPoint click = _config.ActivityMissionsEntryClick;
-        ConfigPoint tl = _config.ActivityMissionsEntryTopLeft;
-        ConfigSize size = _config.ActivityMissionsEntrySize;
-
-        TemplateProbeResult? best = null;
-        foreach ((TemplateMatcher matcher, string name) in new (TemplateMatcher, string)[]
-                 {
-                     (_questEventTabMatcher, "EVENT标签"),
-                     (_questEventMatcher, "Event横幅"),
-                 })
-        {
-            TemplateProbeResult hit = await _screen.WaitForProbeAsync(
-                window, matcher, tl, size,
-                cancellationToken, timeoutMs: 1500, matchThreshold: EntryThreshold);
-            if (hit.IsMatch && (best is null || hit.Score > best.Score))
-            {
-                best = hit;
-                _log($"活动任务领取：命中{name}（{hit.Score:F3} @ {hit.Center.X:F0},{hit.Center.Y:F0}）。");
-            }
-        }
-
-        if (best is not null && best.IsMatch)
-            click = new ConfigPoint((int)Math.Round(best.Center.X), (int)Math.Round(best.Center.Y));
-        else
-            _log($"活动任务领取：Event 模板未命中，改用固定点（{click.X},{click.Y}）。");
-
-        return await new QuestFromHomeEntry(_config, _screen, _log).RunAsync(
+        ConfigPoint fixedClick = _config.ActivityMissionsEntryClick;
+        _log($"活动任务领取：先入クエスト，再点イベント（固定点 {fixedClick.X},{fixedClick.Y}）。");
+        window = await new QuestFromHomeEntry(_config, _screen, _log).RunAsync(
             window,
-            click,
+            fixedClick,
             "イベント",
             cancellationToken,
             targetReadyMatcher: null,
             singleClickTarget: true);
+
+        await Task.Delay(900, cancellationToken);
+        window = _screen.Refresh(window);
+        if (await ProbeEventTitleAsync(window, cancellationToken) is { IsMatch: true } earlyTitle)
+        {
+            _log($"活动任务领取：已打开イベント（标题 {earlyTitle.Score:F3}）。");
+            return window;
+        }
+
+        // 固定点未进イベント：在当前任务选择页模板定位，用屏幕坐标点击（勿再当 1080p）。
+        TemplateProbeResult? best = await FindEventEntryOnQuestPageAsync(window, cancellationToken);
+        if (best is not null)
+        {
+            _log($"活动任务领取：任务页补点 Event（{best.Score:F3} @ screen {best.Center.X:F0},{best.Center.Y:F0}）。");
+            await _screen.ClickScreenAsync(window, best.Center, cancellationToken, parkCursor: false);
+            await Task.Delay(AfterOpenDelayMs, cancellationToken);
+            return _screen.Refresh(window);
+        }
+
+        _log($"活动任务领取：任务页仍未命中 Event，再点一次固定入口（{fixedClick.X},{fixedClick.Y}）。");
+        window = await _screen.ClickAsync(
+            window, fixedClick, "イベント(坐标)", cancellationToken, parkCursor: false);
+        await Task.Delay(AfterOpenDelayMs, cancellationToken);
+        return _screen.Refresh(window);
+    }
+
+    private async Task<TemplateProbeResult?> FindEventEntryOnQuestPageAsync(
+        GameWindow window, CancellationToken cancellationToken)
+    {
+        ConfigPoint tl = _config.ActivityMissionsEntryTopLeft;
+        ConfigSize size = _config.ActivityMissionsEntrySize;
+        TemplateProbeResult? best = null;
+        string bestName = "";
+
+        foreach ((TemplateMatcher matcher, string name, double thr) in new (TemplateMatcher, string, double)[]
+                 {
+                     (_questEventMatcher, "Event横幅", EntryBannerThreshold),
+                     (_questEventTabMatcher, "EVENT标签", EntryTabThreshold),
+                 })
+        {
+            TemplateProbeResult hit = await _screen.WaitForProbeAsync(
+                window, matcher, tl, size,
+                cancellationToken, timeoutMs: 1800, matchThreshold: thr);
+            if (!hit.IsMatch)
+            {
+                _log($"活动任务领取：任务页未命中{name}（最高 {hit.Score:F4}，阈 {thr:F2}）。");
+                continue;
+            }
+
+            _log($"活动任务领取：任务页命中{name}（{hit.Score:F3} @ screen {hit.Center.X:F0},{hit.Center.Y:F0}）。");
+            if (best is null || hit.Score > best.Score)
+            {
+                best = hit;
+                bestName = name;
+            }
+        }
+
+        if (best is not null)
+            _log($"活动任务领取：选用{bestName}（{best.Score:F3}）。");
+        return best;
     }
 
     private async Task<bool> IsEventPageAsync(GameWindow window, CancellationToken cancellationToken)
     {
-        TemplateProbeResult title = await _screen.WaitForProbeAsync(
-            window, _eventTitleMatcher,
-            _config.EventTitleTopLeft, _config.EventTitleSize,
-            cancellationToken, timeoutMs: 4000, matchThreshold: TitleThreshold);
+        TemplateProbeResult title = await ProbeEventTitleAsync(window, cancellationToken);
         if (title.IsMatch)
         {
             _log($"活动任务领取：已打开イベント（标题 {title.Score:F3}）。");
@@ -193,6 +247,13 @@ public sealed class ActivityMissionsAutomation
         _log($"活动任务领取：未识别イベント标题（最高 {title.Score:F4}）。");
         return false;
     }
+
+    private Task<TemplateProbeResult> ProbeEventTitleAsync(
+        GameWindow window, CancellationToken cancellationToken) =>
+        _screen.WaitForProbeAsync(
+            window, _eventTitleMatcher,
+            _config.EventTitleTopLeft, _config.EventTitleSize,
+            cancellationToken, timeoutMs: 4000, matchThreshold: TitleThreshold);
 
     private async Task<bool> OpenEventMissionAsync(GameWindow window, CancellationToken cancellationToken)
     {

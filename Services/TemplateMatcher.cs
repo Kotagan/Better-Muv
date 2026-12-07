@@ -49,6 +49,16 @@ public sealed class TemplateMatcher
         BitmapSource searchImage, int logicalWidth, int logicalHeight, params double[] scales)
     {
         byte[] source = ToGray(searchImage, logicalWidth, logicalHeight);
+        return MatchMultiScalePrepared(source, logicalWidth, logicalHeight, scales);
+    }
+
+    /// <summary>复用已转灰度的搜索图做多尺度匹配（图鉴扫描等批量场景）。</summary>
+    public TemplateMatchResult MatchMultiScalePrepared(
+        byte[] sourceGray, int logicalWidth, int logicalHeight, params double[] scales)
+    {
+        if (scales.Length == 0)
+            return MatchPrepared(sourceGray, logicalWidth, logicalHeight);
+
         TemplateMatchResult? best = null;
         foreach (double scale in scales)
         {
@@ -57,13 +67,14 @@ public sealed class TemplateMatcher
             byte[] template = width == _templateWidth && height == _templateHeight
                 ? _template
                 : ResizeGray(_template, _templateWidth, _templateHeight, width, height);
+            if (width > logicalWidth || height > logicalHeight)
+                continue;
             TemplateMatchResult match = MatchGray(
-                source, logicalWidth, logicalHeight, template, width, height);
+                sourceGray, logicalWidth, logicalHeight, template, width, height);
             if (best is null || match.Score > best.Score)
                 best = match;
         }
-        return best ?? MatchGray(
-            source, logicalWidth, logicalHeight, _template, _templateWidth, _templateHeight);
+        return best ?? MatchPrepared(sourceGray, logicalWidth, logicalHeight);
     }
 
     public static TemplateMatchResult MatchGray(

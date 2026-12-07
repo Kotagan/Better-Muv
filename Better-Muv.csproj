@@ -29,9 +29,9 @@
   </ItemGroup>
 
   <PropertyGroup>
-    <Version>2.0.1</Version>
-    <AssemblyVersion>2.0.1.0</AssemblyVersion>
-    <FileVersion>2.0.1.0</FileVersion>
+    <Version>2.0.2</Version>
+    <AssemblyVersion>2.0.2.0</AssemblyVersion>
+    <FileVersion>2.0.2.0</FileVersion>
     <Product>Better-Muv</Product>
     <Company>Kotagan</Company>
     <Authors>Kotagan</Authors>
@@ -60,6 +60,9 @@
     <Content Include="Assets\Templates\activity-close.png" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Assets\Templates\activity-batch-ok.png" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Assets\Templates\nav-back.png" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Assets\Templates\nav-student.png" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Assets\Templates\nav-item.png" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Assets\Templates\student-character-enhance.png" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Assets\Templates\exploration-ready.png" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Assets\Templates\exploration-action.png" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Assets\Templates\difficulty-arrow-left.png" CopyToOutputDirectory="PreserveNewest" />
